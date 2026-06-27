@@ -1,22 +1,26 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: LaunchCore Builder API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: websites
+    description: Website management
+  - name: ai
+    description: AI generation endpoints
+  - name: images
+    description: Image search and generation
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +28,211 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /websites:
+    get:
+      operationId: listWebsites
+      tags: [websites]
+      summary: List all websites for the authenticated user
+      parameters:
+        - name: token
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of websites
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Website"
+    post:
+      operationId: createWebsite
+      tags: [websites]
+      summary: Create a new website
+      parameters:
+        - name: token
+          in: query
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebsiteInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Website"
+
+  /websites/{id}:
+    get:
+      operationId: getWebsite
+      tags: [websites]
+      summary: Get a website by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: token
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Website data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Website"
+        "404":
+          description: Not found
+    put:
+      operationId: saveWebsite
+      tags: [websites]
+      summary: Update a website
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: token
+          in: query
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebsiteUpdate"
+      responses:
+        "200":
+          description: Updated website
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Website"
+    delete:
+      operationId: removeWebsite
+      tags: [websites]
+      summary: Delete a website
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: token
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /generate-website:
+    post:
+      operationId: generateWebsite
+      tags: [ai]
+      summary: Generate website JSON from a user prompt using Claude AI
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateWebsiteInput"
+      responses:
+        "200":
+          description: Generated website JSON
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsiteData"
+
+  /edit-section:
+    post:
+      operationId: editSection
+      tags: [ai]
+      summary: Edit a single section using Claude AI
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditSectionInput"
+      responses:
+        "200":
+          description: Modified section JSON
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Section"
+
+  /generate-image:
+    post:
+      operationId: generateImage
+      tags: [images]
+      summary: Generate an image using Stability AI
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateImageInput"
+      responses:
+        "200":
+          description: Generated image
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeneratedImage"
+
+  /unsplash/search:
+    get:
+      operationId: searchUnsplash
+      tags: [images]
+      summary: Search Unsplash for stock photos
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 12
+      responses:
+        "200":
+          description: Unsplash search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnsplashResults"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +243,177 @@ components:
       required:
         - status
 
+    Website:
+      type: object
+      required: [id, name, data, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        userId:
+          type: ["string", "null"]
+        data:
+          $ref: "#/components/schemas/WebsiteData"
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    WebsiteData:
+      type: object
+      required: [id, name, globalSettings, pages]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        globalSettings:
+          $ref: "#/components/schemas/GlobalSettings"
+        pages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Page"
+
+    GlobalSettings:
+      type: object
+      required: [primaryColor, secondaryColor, fontHeading, fontBody, borderRadius, buttonStyle]
+      properties:
+        primaryColor:
+          type: string
+        secondaryColor:
+          type: string
+        fontHeading:
+          type: string
+        fontBody:
+          type: string
+        borderRadius:
+          type: string
+        buttonStyle:
+          type: string
+
+    Page:
+      type: object
+      required: [id, name, sections]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/Section"
+
+    Section:
+      type: object
+      required: [id, type, variant, props]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        variant:
+          type: integer
+        props:
+          type: object
+          additionalProperties: true
+
+    WebsiteInput:
+      type: object
+      required: [name, data]
+      properties:
+        name:
+          type: string
+        userId:
+          type: ["string", "null"]
+        data:
+          $ref: "#/components/schemas/WebsiteData"
+
+    WebsiteUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        data:
+          $ref: "#/components/schemas/WebsiteData"
+
+    GenerateWebsiteInput:
+      type: object
+      required: [prompt]
+      properties:
+        prompt:
+          type: string
+        wizardData:
+          type: object
+          additionalProperties: true
+
+    EditSectionInput:
+      type: object
+      required: [section, instruction]
+      properties:
+        section:
+          $ref: "#/components/schemas/Section"
+        instruction:
+          type: string
+
+    GenerateImageInput:
+      type: object
+      required: [prompt]
+      properties:
+        prompt:
+          type: string
+
+    GeneratedImage:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+        base64:
+          type: ["string", "null"]
+
+    UnsplashPhoto:
+      type: object
+      required: [id, urls, user, description]
+      properties:
+        id:
+          type: string
+        description:
+          type: ["string", "null"]
+        urls:
+          type: object
+          required: [raw, full, regular, small, thumb]
+          properties:
+            raw:
+              type: string
+            full:
+              type: string
+            regular:
+              type: string
+            small:
+              type: string
+            thumb:
+              type: string
+        user:
+          type: object
+          required: [name, links]
+          properties:
+            name:
+              type: string
+            links:
+              type: object
+              properties:
+                html:
+                  type: string
+
+    UnsplashResults:
+      type: object
+      required: [total, results]
+      properties:
+        total:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnsplashPhoto"
