@@ -1,0 +1,124 @@
+Build a full-stack AI-powered website builder tool called LaunchCore Builder. This is a standalone web app (not embedded, opens in its own tab) that will eventually live at builder.launchcore.pro and integrate into the LaunchCore SaaS platform ecosystem. It is built with React + Vite on the frontend and Node.js + Express on the backend.
+
+STACK
+
+Frontend: React + Vite, Tailwind CSS
+Backend: Node.js + Express
+Database: PostgreSQL (schema name: builder, inside the existing launchcore_platform database — use environment variables for the connection string)
+AI: Anthropic Claude API (claude-haiku-3-5 model) via @anthropic-ai/sdk
+Images: Unsplash API + Stability AI or Flux for image generation
+Auth: Token-based via URL query param (?token=xxx) — validate against the LaunchCore platform, no login UI needed inside the builder itself
+
+
+WHAT TO BUILD
+The app has two main phases: the Wizard and the Editor.
+
+PHASE 1 — WIZARD (multi-step onboarding)
+When a user opens the builder for the first time (or creates a new website), show a clean multi-step wizard. Each step asks focused questions. As the user answers each step, their answers accumulate in state. The steps are:
+
+Business name, industry, and a short description of what they do
+Target audience (who are their customers)
+Goals for the website (sell products, generate leads, book appointments, showcase portfolio, etc.) — multiple choice + free text
+Style preferences (modern, minimal, bold, elegant, playful, corporate) — visual style tiles if possible
+Brand colors (primary, secondary — color pickers) and preferred fonts (dropdown of Google Font pairings)
+Pages and sections needed (Home, About, Services, Pricing, FAQ, Contact, Blog, etc.) — checklist
+Any additional notes or special requirements — free text
+
+After all steps, generate a final prompt preview screen. This screen shows the user the complete assembled prompt that will be sent to Claude. The user can read it, edit it freely in a textarea, and then click "Generate My Website" to proceed.
+
+PHASE 2 — EDITOR
+After generation, the user enters the visual editor. The layout is:
+
+Left sidebar (260px): Page hierarchy and section list with drag-to-reorder (use @dnd-kit/core). Each section shows its type name and a drag handle. Buttons to add, duplicate, delete sections.
+Center canvas (fluid): Live preview of the website rendered inside a sandboxed iframe. The iframe receives the current website JSON via postMessage and renders the sections. Toolbar above the canvas to switch between Desktop / Tablet / Mobile preview widths.
+Right panel (300px): Property editor for the currently selected section. Renders input fields, color pickers, text areas, image uploaders, and toggles dynamically based on the selected section's schema.
+
+
+DATA MODEL
+Every website is a JSON document. Structure it like this:
+json{
+  "id": "uuid",
+  "name": "Website name",
+  "globalSettings": {
+    "primaryColor": "#6C63FF",
+    "secondaryColor": "#FF6584",
+    "fontHeading": "Inter",
+    "fontBody": "Inter",
+    "borderRadius": "8px",
+    "buttonStyle": "rounded"
+  },
+  "pages": [
+    {
+      "id": "uuid",
+      "name": "Home",
+      "sections": [
+        {
+          "id": "uuid",
+          "type": "Hero",
+          "variant": 1,
+          "props": {
+            "heading": "...",
+            "subheading": "...",
+            "ctaText": "...",
+            "ctaLink": "#",
+            "backgroundImage": "...",
+            "backgroundColor": "#0F1117"
+          }
+        }
+      ]
+    }
+  ]
+}
+
+SECTION COMPONENT LIBRARY
+Build the following section types as React components. Each section component accepts props and globalSettings. Each section also has a schema file that defines its editable fields (used to auto-generate the right panel):
+Sections to build: Hero, About, Services, Features, Testimonials, Pricing, FAQ, Contact, CallToAction, Footer, Team, Gallery, Blog, Booking
+Each section should have at least 2 variants (different layouts for the same section type).
+Schema field types to support: text, textarea, image, color, url, boolean, select, array (for repeating items like pricing plans or testimonials)
+
+AI INTEGRATION
+Backend Express routes:
+POST /api/generate-website — receives the final user prompt, calls Claude API, instructs Claude to return a valid website JSON document using only the known section types. Validate and return the JSON.
+POST /api/edit-section — receives a single section JSON + a user instruction string, calls Claude API, instructs Claude to return only the modified section JSON. The AI must not change the section type or id.
+POST /api/generate-image — receives a text prompt, calls Stability AI or Flux API, returns a generated image URL or base64.
+GET /api/unsplash/search — proxies a search query to the Unsplash API, returns photo results (URLs, attribution).
+Claude must always respond in raw JSON with no markdown, no explanation, no code fences. Enforce this strictly in the system prompt for every AI call.
+
+PER-SECTION AI ASSISTANT
+Every section in the editor has a small AI chat button. Clicking it opens a small panel where the user types an instruction like:
+
+"Rewrite this hero to sound more premium"
+"Add another pricing plan"
+"Translate this section to French"
+"Shorten the text"
+"Improve SEO for this section"
+
+This sends only that section's JSON + the instruction to POST /api/edit-section. The returned JSON replaces that section in the website document. No other sections are touched.
+
+IMAGE PANEL
+A tab in the right panel (or a modal) with two sub-tabs:
+
+Generate — text prompt input, calls /api/generate-image, shows result, user can insert it into the selected section's image field
+Unsplash — search input, shows grid of results with photographer attribution, click to insert into selected section's image field
+
+
+GLOBAL DESIGN SETTINGS
+A settings panel (accessible from the top toolbar) where users can edit globalSettings — primary color, secondary color, heading font, body font, border radius, button style. Changes propagate instantly across the entire canvas because all section components read from globalSettings.
+
+SAVING
+POST /api/websites — create new website document in PostgreSQL builder.websites table (columns: id, user_id, name, data JSONB, created_at, updated_at)
+PUT /api/websites/:id — update existing
+GET /api/websites/:id — load existing website into editor
+Auto-save every 30 seconds when changes are detected.
+
+STYLE
+Dark UI. Background #0F1117, panels #1A1D27, accent #6C63FF, text #F0F0FF, borders #2A2D3E. Use Tailwind CSS throughout. No landing page, no marketing copy — open directly to the wizard on first load or the editor if a website ID is passed in the URL.
+
+ENVIRONMENT VARIABLES NEEDED
+ANTHROPIC_API_KEY=
+UNSPLASH_ACCESS_KEY=
+STABILITY_API_KEY=
+DATABASE_URL=
+LAUNCHCORE_AUTH_SECRET=
+
+Start by scaffolding the full project structure, then build the Wizard, then the Editor shell, then wire in the AI routes.
